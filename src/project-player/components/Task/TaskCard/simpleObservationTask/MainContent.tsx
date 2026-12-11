@@ -65,7 +65,7 @@ export interface MainContentProps {
 
   // Session / training tasks
   isSessionTask?: boolean;
-  sessionStatus?: 'attended' | 'scheduled' | 'missed' | null;
+  sessionStatus?: 'attended' | 'scheduled' | 'missed' | 'cancelled' | null;
   isCoachSession?: boolean;
   isNotScheduled?: boolean;
 }

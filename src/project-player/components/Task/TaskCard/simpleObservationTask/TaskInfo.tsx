@@ -1,4 +1,4 @@
-import React, { memo, useState } from 'react';
+import React, { memo } from 'react';
 import {
   Box, Button, ButtonIcon, ButtonText, HStack, Pressable,
   Text, Tooltip, TooltipContent, TooltipText, VStack,
@@ -23,27 +23,39 @@ const ContentWrapper = memo<ContentWrapperProps>(({ isInterventionPlanEditMode, 
 });
 ContentWrapper.displayName = 'ContentWrapper';
 
+export type IdpTagKind = keyof Omit<typeof taskCardStyles.idpStatusTag, 'base'>;
+
+const TAG_ICONS: Partial<Record<IdpTagKind, string>> = {
+  scheduled: 'Calendar',
+  notScheduled: 'Clock',
+};
+
+/** Single pill used for every IDP task status tag (To-do, Done, Attended, Scheduled, Not Scheduled, Missed, Cancelled). */
+const IdpStatusTag = memo<{ kind: IdpTagKind; label: string; opacity?: number }>(({ kind, label, opacity }) => {
+  const tag = taskCardStyles.idpStatusTag[kind] as { bg: string; color: string; borderColor: string; strikeThrough?: boolean };
+  const icon = TAG_ICONS[kind];
+  return (
+    <Box {...taskCardStyles.idpStatusTag.base} bg={tag.bg} borderColor={tag.borderColor}>
+      <HStack space="xs" alignItems="center">
+        {icon && <LucideIcon name={icon as any} size={12} color={tag.color} />}
+        <Text fontSize="$xs" fontWeight="$medium" color={tag.color} opacity={opacity}
+          textDecorationLine={tag.strikeThrough ? 'line-through' : 'none'}>{label}</Text>
+      </HStack>
+    </Box>
+  );
+});
+IdpStatusTag.displayName = 'IdpStatusTag';
+
 interface StatusBadgeTriggerProps {
   triggerProps: any; isCompleted: boolean; isManualToggleDisabled: boolean;
   isStatusUpdating: boolean; doneText: string; toDoText: string;
 }
 const StatusBadgeTrigger = memo<StatusBadgeTriggerProps>(
   ({ triggerProps, isCompleted, isManualToggleDisabled, isStatusUpdating, doneText, toDoText }) => {
-    const [isHovered, setIsHovered] = useState(false);
     return (
-      <Pressable {...triggerProps} disabled onHoverIn={() => setIsHovered(true)} onHoverOut={() => setIsHovered(false)}>
-        <Box
-          {...taskCardStyles.statusBadge}
-          {...(isCompleted ? (isHovered ? taskCardStyles.statusBadgeDoneHover : taskCardStyles.statusBadgeDone) : taskCardStyles.statusBadgeToDo)}
-          opacity={isManualToggleDisabled ? 1 : undefined} minWidth={50} justifyContent="center"
-        >
-          <Text
-            {...(isCompleted ? (isHovered ? taskCardStyles.statusBadgeDoneTextHover : taskCardStyles.statusBadgeDoneText) : taskCardStyles.statusBadgeToDoText)}
-            opacity={isStatusUpdating ? 0.5 : 1}
-          >
-            {isCompleted ? doneText : toDoText}
-          </Text>
-        </Box>
+      <Pressable {...triggerProps} disabled>
+        <IdpStatusTag kind={isCompleted ? 'done' : 'todo'} label={isCompleted ? doneText : toDoText}
+          opacity={isStatusUpdating ? 0.5 : 1} />
       </Pressable>
     );
   },
@@ -62,7 +74,7 @@ export interface TaskInfoProps {
   sessionBadgeText?: string;
   coachBadgeText?: string;
   notScheduledText?: string;
-  sessionStatus?: 'attended' | 'scheduled' | 'missed' | null;
+  sessionStatus?: 'attended' | 'scheduled' | 'missed' | 'cancelled' | null;
 }
 
 const TaskInfo = memo<TaskInfoProps>(({
@@ -93,34 +105,15 @@ const TaskInfo = memo<TaskInfoProps>(({
     </Box>
   ) : null;
 
-  const sessionColors = sessionStatus ? taskCardStyles.sessionBadge[sessionStatus] : undefined;
-  const sessionBadge = sessionBadgeText && sessionColors ? (
-    <Box {...taskCardStyles.statusBadge} {...taskCardStyles.statusBadgeDone}
-      borderColor={sessionColors.borderColor} minWidth={50} justifyContent="center">
-      <HStack space="xs" alignItems="center">
-        {sessionStatus === 'scheduled' && <LucideIcon name="Calendar" size={12} color="$blue700" />}
-        <Text {...taskCardStyles.statusBadgeDoneText} color={sessionColors.textColor}>{sessionBadgeText}</Text>
-      </HStack>
-    </Box>
+  const sessionBadge = sessionBadgeText && sessionStatus ? (
+    <IdpStatusTag kind={sessionStatus} label={sessionBadgeText} />
   ) : null;
 
   const notScheduledBadge = notScheduledText ? (
-    <Box {...taskCardStyles.statusBadge} bg={taskCardStyles.notScheduledBadge.bg}
-      borderColor={taskCardStyles.notScheduledBadge.borderColor}
-      borderRadius={taskCardStyles.notScheduledBadge.borderRadius} justifyContent="center">
-      <HStack space="xs" alignItems="center">
-        <LucideIcon name="Clock" size={12} color={taskCardStyles.notScheduledBadge.iconColor} />
-        <Text {...taskCardStyles.notScheduledText}>{notScheduledText}</Text>
-      </HStack>
-    </Box>
+    <IdpStatusTag kind="notScheduled" label={notScheduledText} />
   ) : null;
 
-  const coachBadge = coachBadgeText ? (
-    <Box {...taskCardStyles.statusBadge} {...taskCardStyles.statusBadgeDone}
-      borderColor={taskCardStyles.sessionBadge.scheduled.borderColor} justifyContent="center">
-      <Text {...taskCardStyles.statusBadgeDoneText} color={taskCardStyles.sessionBadge.scheduled.textColor}>{coachBadgeText}</Text>
-    </Box>
-  ) : null;
+  const coachBadge = coachBadgeText ? <IdpStatusTag kind="coach" label={coachBadgeText} /> : null;
 
   const statusBadgeTriggerFn = (triggerProps: any) => (
     <StatusBadgeTrigger triggerProps={triggerProps} isCompleted={isCompleted}

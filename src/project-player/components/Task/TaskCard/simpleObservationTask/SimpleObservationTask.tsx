@@ -40,6 +40,7 @@ import { filterNewFiles, buildOnboardingFileUpdate } from '../utils/taskTransfor
 import type { Task } from '../../../../types/project.types';
 import MainContent from './MainContent';
 import ScheduleInterventionModal from '../../ScheduleInterventionModal';
+import { categoryForTemplateId } from '../hooks/useSessionTaskMapper';
 import { getComparableFileKey } from '../../FileEvidence/FileUploadModal';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -359,6 +360,11 @@ const SimpleObservationTask: React.FC<SimpleObservationTaskProps> = ({
         isOpen={showScheduleModal}
         onClose={handleCloseScheduleModal}
         taskName={task?.name}
+        taskType={task?.externalId}
+        taskPillar={categoryForTemplateId(
+          (projectDataRef?.tasks || []).find((p: any) => p._id === task.parentId)?.projectTemplateDetails?.externalId,
+        )}
+        participantId={participantId}
       />
       <EvidencePreviewModal
         isOpen={showPreviewModal} onClose={handleClosePreviewModal}

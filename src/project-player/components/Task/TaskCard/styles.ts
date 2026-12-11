@@ -230,22 +230,23 @@ export const taskCardStyles = {
   },
   statusBadgeDoneText: {
     color: '$textPrimary',
-    fontSize: '$sm',
+    fontSize: '$tagTextSize',
     fontWeight: '$semibold',
   },
   statusBadgeDoneTextHover: {
     color: '$primary500',
-    fontSize: '$sm',
+    fontSize: '$tagTextSize',
     fontWeight: '$semibold',
   },
   statusBadgeToDo: {
-    bg: '$textSecondary',
-    borderColor: '$textSecondary',
+    bg: '$tagbgSecondary',
+    fontSize: '$tagTextSize',
+    borderColor: '$transparent',
   },
   statusBadgeToDoText: {
     color: '$white',
-    fontSize: '$sm',
-    fontWeight: '$semibold',
+    fontSize: '$tagTextSize',
+    borderColor: '$transparent',
   },
 
   // Session task with no session mapped yet
@@ -261,11 +262,31 @@ export const taskCardStyles = {
     fontSize: '$sm'
   },
 
-  // Session task tags (Scheduled / Attended / Missed)
+  // Session task tags (Scheduled / Attended / Missed) - kept for the coach badge colours
   sessionBadge: {
     scheduled: { borderColor: '$blue300', textColor: '$blue700' },
     attended: { borderColor: '$success300', textColor: '$success700' },
     missed: { borderColor: '$amber300', textColor: '$amber700' },
+  },
+
+  // IDP task status tags: one entry per tag, shared base look (see idpStatusTag.base)
+  idpStatusTag: {
+    base: {
+      paddingHorizontal: 8,
+      paddingVertical: 2,
+      borderRadius: 9999,
+      borderWidth: 1,
+      alignSelf: 'flex-start' as const,
+      justifyContent: 'center' as const,
+    },
+    todo: { bg: '#475569', color: '#ffffff', borderColor: '#475569' },
+    done: { color: '#475569', borderColor: '#475569' },
+    attended: { bg: '#f0fdf4', color: '#15803d', borderColor: '#86efac' },
+    scheduled: { bg: '#eff6ff', color: '#1d4ed8', borderColor: '#93c5fd' },
+    coach: { bg: '#eff6ff', color: '#1d4ed8', borderColor: '#93c5fd' },
+    notScheduled: { bg: '#f9fafb', color: '#374151', borderColor: '#d1d5db' },
+    missed: { bg: '#fef2f2', color: '#b91c1c', borderColor: '#fca5a5' },
+    cancelled: { bg: '#f8fafc', color: '#64748b', borderColor: '#cbd5e1', strikeThrough: true },
   },
 
   // File Count Tag
