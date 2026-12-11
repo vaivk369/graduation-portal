@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { getMenteeSessions } from '../../../../../services/SupportOfferingsServices/supportOfferingsService';
 
-export type TaskSessionStatus = 'attended' | 'scheduled' | 'missed' | null;
+export type TaskSessionStatus = 'attended' | 'scheduled' | 'missed' | 'cancelled' | null;
 
 export interface MenteeSessionIds {
   attended: Set<string>;
@@ -74,7 +74,11 @@ export function useTaskSessionStatus(
   }
   if (ids.attended.has(key)) return 'attended';
   if (ids.missed.has(key)) return 'missed';
-  if (ids.upcoming.has(key)) return 'scheduled';
+  if (ids.upcoming.has(key)) {
+    // An upcoming-list row flagged as cancelled by the API is shown as Cancelled instead of Scheduled.
+    const row = ids.upcomingSessions.find((x: any) => String(x?.id ?? x?.session_id ?? x?.sessionId) === key);
+    return String(row?.status ?? '').toLowerCase().startsWith('cancel') ? 'cancelled' : 'scheduled';
+  }
   return null;
 }
 

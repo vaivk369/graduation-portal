@@ -11,7 +11,7 @@ export interface ActionButtonProps {
   isOnboardingTask: boolean; isEdit: boolean; isObservationTask?: boolean; actionIconName: string;
   handleTaskClick: () => void; handleAcceptTask: () => void; handleRejectTask: () => void; completeFormText:string;
   buttonLabel?: string; uploadText: string; isCompleted?: boolean; isSyncTaskId?: boolean;
-  isSessionTask?: boolean; sessionStatus?: 'attended' | 'scheduled' | 'missed' | null;
+  isSessionTask?: boolean; sessionStatus?: 'attended' | 'scheduled' | 'missed' | 'cancelled' | null;
   sessionLabels?: { schedule: string; update: string; attended: string };
 }
 
