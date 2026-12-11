@@ -24,6 +24,7 @@ import {
 import { deriveStatusLabel } from '@hooks/useSessionStatus';
 import { TabButton } from '@components/Tabs';
 import FilterButton from '@components/Filter';
+import { getUserProfile } from '../../services/authenticationService';
 import TrainingCard from '../ServiceProvider/SupportOfferings/components/Cards/TrainingCard';
 import AssetsCard from './AssetsCard';
 import AdditionalServiceCard from './AdditionalServiceCard';
@@ -157,6 +158,10 @@ const SessionsSupportScreen: React.FC = () => {
   const [activeTab, setActiveTab] = useState<string>(SUPPORT_OFFERING_TABS.SESSIONS);
   const [activeSubTab, setActiveSubTab] = useState<string>(SUPPORT_OFFERING_SUB_TABS.BROWSE_SESSIONS);
   const [refreshRequests, setRefreshRequests] = useState<number>(0);
+  // Set when the user arrives from an IDP task ("Myself" in the schedule modal); drives the context banner
+  const [fromTask, setFromTask] = useState<{ name: string; type?: string; pillar?: string; participantId?: string } | null>(null);
+  // Filters prefilled from the IDP task + participant; null until the participant profile has been read
+  const [prefill, setPrefill] = useState<Record<string, any> | null>(null);
 
   // Capture newly created session or request from navigation params
   useEffect(() => {
@@ -173,6 +178,10 @@ const SessionsSupportScreen: React.FC = () => {
       setActiveSubTab(SUPPORT_OFFERING_SUB_TABS.MY_SESSIONS);
       // Clear the param so re-visits don't re-add it
       navigation.setParams({ newSession: undefined } as any);
+    }
+    if (params?.fromTask) {
+      setFromTask(params.fromTask);
+      navigation.setParams({ fromTask: undefined } as any);
     }
     if (params?.activeSubTab) {
       setActiveTab(params.activeTab || SUPPORT_OFFERING_TABS.SESSIONS);
@@ -212,13 +221,15 @@ const SessionsSupportScreen: React.FC = () => {
   });
 
   const tabs = getSupportOfferingTabs(t, counts);
-  const displayTabs = tabs.map((tab) => ({
+  const displayTabs = tabs.filter((tab) => !fromTask || tab.key === SUPPORT_OFFERING_TABS.SESSIONS).map((tab) => ({
     ...tab,
     count: undefined,
     icon: tab.key === SUPPORT_OFFERING_TABS.SESSIONS ? 'Calendar' : tab.key === SUPPORT_OFFERING_TABS.ADDITIONAL_SERVICES ? 'Wrench' : 'Box',
   }));
 
-  const subTabs = tabs.find((tab) => tab.key === activeTab)?.children || [];
+  const subTabs = (tabs.find((tab) => tab.key === activeTab)?.children || []).filter(
+    (tab: any) => !fromTask || tab.key === SUPPORT_OFFERING_SUB_TABS.MY_SESSIONS,
+  );
 
   const handleTabChange = (key: string) => {
     if (key === activeTab) return;
@@ -440,10 +451,43 @@ const SessionsSupportScreen: React.FC = () => {
     };
   }, [filters.pillar]);
 
+  // Coming from an IDP task: prefill pillar/type from the task and province/site from the participant
+  useEffect(() => {
+    if (!fromTask) { setPrefill(null); return; }
+    let isMounted = true;
+    (async () => {
+      const next: Record<string, any> = {};
+      if (fromTask.pillar) next[FILTER_FIELDS.PILLAR] = fromTask.pillar;
+      if (fromTask.pillar && fromTask.type) next[FILTER_FIELDS.TYPE] = fromTask.type;
+      try {
+        if (fromTask.participantId) {
+          const profile: any = (await getUserProfile(fromTask.participantId)) || {};
+          const meta = profile.meta || {};
+          const toId = (v: any) => {
+            const first = Array.isArray(v) ? v[0] : v;
+            return first && typeof first === 'object' ? first._id || first.id || first.value : first;
+          };
+          const province = toId(profile.province ?? meta.province ?? profile.provinces ?? meta.provinces);
+          const site = toId(profile.site ?? meta.site ?? profile.sites ?? meta.sites);
+          if (province) next[FILTER_FIELDS.PROVINCE] = province;
+          if (site) next[FILTER_FIELDS.SITE] = site;
+        }
+      } catch (err) {
+        console.error('Error reading participant profile for filters:', err);
+      }
+      if (!isMounted) return;
+      setPage(1);
+      setFilters(next);
+      setPrefill(next);
+    })();
+    return () => { isMounted = false; };
+  }, [fromTask]);
+
   // Reset page and filters when active sub-tab changes
   useEffect(() => {
     setPage(1);
-    setFilters({});
+    // Prefilled filters (IDP flow) are owned by the prefill effect
+    if (!fromTask) setFilters({});
     setItems([]);
   }, [activeSubTab]);
 
@@ -474,6 +518,8 @@ const SessionsSupportScreen: React.FC = () => {
     }
     // Browse is scoped to the user's provinces, so wait for the profile instead of fetching unscoped first
     if (isProfileLoading) return;
+    // IDP flow: wait for the prefilled filters instead of fetching unfiltered first
+    if (fromTask && !prefill) return;
     let isMounted = true;
     const fetchData = async () => {
       try {
@@ -517,6 +563,19 @@ const SessionsSupportScreen: React.FC = () => {
           if (filters[FILTER_FIELDS.SITE] && filters[FILTER_FIELDS.SITE] !== FILTER_ALL.ALL_SITES) {
             params.sites = filters[FILTER_FIELDS.SITE];
           }
+        }
+
+        // My Sessions (Sessions tab) is filtered like Browse (status/format/search pass through under their own names)
+        const isFilteredMySessions = activeTab === SUPPORT_OFFERING_TABS.SESSIONS && activeSubTab === SUPPORT_OFFERING_SUB_TABS.MY_SESSIONS;
+        if (isFilteredMySessions) {
+          const own: string[] = [FILTER_FIELDS.PROVINCE, FILTER_FIELDS.SITE, FILTER_FIELDS.PILLAR, FILTER_FIELDS.TYPE];
+          Object.keys(filters).forEach((key) => {
+            if (!own.includes(key) && !isUnsetFilter(filters[key])) params[key] = filters[key];
+          });
+          if (!isUnsetFilter(selectedPillar)) params.pillar = selectedPillar;
+          if (!isUnsetFilter(selectedType)) params.type = selectedType;
+          if (hasSelectedProvince) params.provinces = selectedProvince;
+          if (!isUnsetFilter(filters[FILTER_FIELDS.SITE])) params.sites = filters[FILTER_FIELDS.SITE];
         }
 
         let fetchedData: any[] = [];
@@ -601,7 +660,7 @@ const SessionsSupportScreen: React.FC = () => {
             });
             totalCount = result?.result?.count ?? result?.total ?? result?.count ?? (result?.result?.total ?? fetchedData.length);
           } else {
-            result = await getTrainingSessions({});
+            result = await getTrainingSessions(isFilteredMySessions ? params : {});
             fetchedData = result?.result?.data || [];
             totalCount = result?.result?.count ?? result?.total ?? result?.count ?? (result?.result?.total ?? fetchedData.length);
           }
@@ -697,7 +756,7 @@ const SessionsSupportScreen: React.FC = () => {
     return () => {
       isMounted = false;
     };
-  }, [activeTab, activeSubTab, filterKey, typeOptions, page, limit, refreshRequests, allowedProvinces.join(','), isProfileLoading]);
+  }, [activeTab, activeSubTab, filterKey, typeOptions, page, limit, refreshRequests, allowedProvinces.join(','), isProfileLoading, fromTask, prefill]);
 
   const handleSelectOption = (route: string) => {
     setIsDropdownOpen(false);
@@ -719,7 +778,9 @@ const SessionsSupportScreen: React.FC = () => {
     <VStack {...styles.container}>
       <PageHeader
         title={titleNode as any}
-        subtitle={t('lc.sessionsSupport.subtitle')}
+        subtitle={fromTask
+          ? t('projectPlayer.schedulingFor', { name: fromTask.name, defaultValue: `Scheduling a session for: ${fromTask.name}` })
+          : t('lc.sessionsSupport.subtitle')}
         _css={styles.pageHeaderCss}
         rightSection={
           <Box {...styles.rightSectionBox}>
@@ -730,12 +791,18 @@ const SessionsSupportScreen: React.FC = () => {
                   {t('lc.sessionsSupport.createSession')}
                 </ButtonText>
               </Button>
-              <Button {...styles.requestSupportBtn} onPress={() => setIsDropdownOpen(prev => !prev)}>
+              {fromTask && (
+                <Button variant={"outlineghost" as any} onPress={() => { setFromTask(null); navigation.goBack(); }}>
+                  <ButtonIcon as={LucideIcon} name="ArrowLeft" size={16} />
+                  <ButtonText>{t('projectPlayer.backToPlan', { defaultValue: 'Back to plan' })}</ButtonText>
+                </Button>
+              )}
+              {!fromTask && <Button {...styles.requestSupportBtn} onPress={() => setIsDropdownOpen(prev => !prev)}>
                 <ButtonIcon as={LucideIcon} name="Plus" size={16} color="$white" />
                 <ButtonText {...styles.requestSupportBtnText}>
                   {t('lc.sessionsSupport.requestSupport')}
                 </ButtonText>
-              </Button>
+              </Button>}
             </HStack>
 
             {/* Dropdown Menu */}
@@ -781,6 +848,7 @@ const SessionsSupportScreen: React.FC = () => {
         }
       />
 
+      {!fromTask && (
       <Box {...supportOfferingsStyles.sessionSupportTabBox}>
         <Container {...supportOfferingsStyles.container} py="$0">
           <Box {...supportOfferingsStyles.sessionSupportTabWrapper}>
@@ -802,6 +870,7 @@ const SessionsSupportScreen: React.FC = () => {
           </Box>
         </Container>
       </Box>
+      )}
 
       {subTabs.length > 0 && (
         <Box {...styles.sessionSupportSubTabBarBox}>
@@ -884,7 +953,29 @@ const SessionsSupportScreen: React.FC = () => {
               )}
             </>
           ) : activeSubTab === SUPPORT_OFFERING_SUB_TABS.MY_SESSIONS ? (
-            mySessions.length > 0 ? (
+            <>
+            {activeTab === SUPPORT_OFFERING_TABS.SESSIONS && (!fromTask || prefill) && (
+              <>
+                <RequestorFilter
+                  key={fromTask ? 'idp-my-sessions' : 'my-sessions'}
+                  filters={filters}
+                  initialValue={prefill || undefined}
+                  onFilterChange={handleFilterChange}
+                  provinceOptions={provinceOptions}
+                  siteOptions={siteOptions}
+                  pillarOptions={pillarOptions}
+                  typeOptions={typeOptions}
+                  statusOptions={statusOptions}
+                  formatOptions={formatOptions}
+                  shouldDisableSite={!effectiveProvince}
+                  shouldDisableType={!filters[FILTER_FIELDS.PILLAR] || filters[FILTER_FIELDS.PILLAR] === FILTER_ALL.ALL_PILLARS}
+                />
+                <Text {...styles.sessionsFoundText}>
+                  {total} {t('lc.sessionsSupport.sessionsFound')}
+                </Text>
+              </>
+            )}
+            {mySessions.length > 0 ? (
               <VStack {...styles.mySessionsListVStack}>
                 {mySessions.map((session, idx) => (
                   <LcMySessionTab
@@ -918,7 +1009,8 @@ const SessionsSupportScreen: React.FC = () => {
                       </Text> */}
                     </VStack>
                   </Box>
-                )
+                )}
+            </>
           ) : activeSubTab === SUPPORT_OFFERING_SUB_TABS.HISTORY && activeTab === SUPPORT_OFFERING_TABS.ADDITIONAL_SERVICES ? (
             // Same card as My Requests (provider, requested date, notes, View Details -> request details page)
             <MyRequests

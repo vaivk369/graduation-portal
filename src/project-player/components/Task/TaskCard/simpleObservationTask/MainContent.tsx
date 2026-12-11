@@ -67,6 +67,7 @@ export interface MainContentProps {
   isSessionTask?: boolean;
   sessionStatus?: 'attended' | 'scheduled' | 'missed' | null;
   isCoachSession?: boolean;
+  isNotScheduled?: boolean;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -81,7 +82,7 @@ const MainContent = memo<MainContentProps>(({
   showCheckbox, onCheckboxChange,
   showActionButton, actionIconName, handleAcceptTask, handleRejectTask,
   handleTaskClick, handleTitlePress, handleOpenPreviewModal,
-  t, extraActions, isSyncTaskId, isSessionTask = false, sessionStatus = null, isCoachSession = false,
+  t, extraActions, isSyncTaskId, isSessionTask = false, sessionStatus = null, isCoachSession = false, isNotScheduled = false,
 }) => {
   // showAsCard === isChildOfProject by definition
   const showAsCard = isChildOfProject;
@@ -142,6 +143,7 @@ const MainContent = memo<MainContentProps>(({
       sessionStatus={sessionStatus}
       coachBadgeText={isCoachSession ? t('projectPlayer.coachSession') : undefined}
       sessionBadgeText={sessionStatus ? t(`projectPlayer.${sessionStatus}`) : undefined}
+      notScheduledText={isNotScheduled ? t('projectPlayer.notScheduled') : undefined}
       fileText={t('projectPlayer.file')}
       filesText={t('projectPlayer.files')}
     />

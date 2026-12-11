@@ -4,6 +4,7 @@ import { usePlatform } from '@utils/platform';
 import { useLanguage } from '@contexts/LanguageContext';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { TASK_TYPE } from '../../../../constants/app.constant';
+import { SUPPORT_OFFERING_TYPE_VALUES } from '@constants/SUPPORT_PROVIDER_CARDS';
 import { isTaskCompleted } from '../shared/helpers';
 import { getActionIconName } from './utils/taskStatusUtils';
 import { getSolutionDetails } from '../../../services/projectPlayerService';
@@ -56,6 +57,14 @@ const ReadOnlyTask = memo<ReadOnlyTaskProps>(({
     () => task.type === TASK_TYPE.OBSERVATION,
     [task.type],
   );
+
+  // Session task whose session hasn't been mapped yet -> "Not Scheduled" badge.
+  const isNotScheduled = useMemo(() => {
+    const type = task.metaInformation?.support_offering_type;
+    const sessionId = task.metaInformation?.sessionId;
+    const isSupportType = !!type && (Object.values(SUPPORT_OFFERING_TYPE_VALUES) as string[]).includes(type);
+    return !isObservationTask && isSupportType && (sessionId === undefined || sessionId === null);
+  }, [task.metaInformation?.support_offering_type, task.metaInformation?.sessionId, isObservationTask]);
 
   const hasUploadedFiles = useMemo(
     () => !!(task.attachments && task.attachments.length > 0),
@@ -151,6 +160,7 @@ const ReadOnlyTask = memo<ReadOnlyTaskProps>(({
         handleOpenPreviewModal={handleOpenPreviewModal}
         handleAcceptTask={noop}
         handleRejectTask={noop}
+        isNotScheduled={isNotScheduled}
         t={t}
       />
       <EvidencePreviewModal

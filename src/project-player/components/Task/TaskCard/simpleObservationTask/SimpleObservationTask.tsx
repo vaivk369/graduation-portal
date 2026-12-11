@@ -339,6 +339,7 @@ const SimpleObservationTask: React.FC<SimpleObservationTaskProps> = ({
         isSyncTaskId={isSyncTaskId}
         isSessionTask={isSessionTask}
         sessionStatus={sessionStatus}
+        isNotScheduled={isSessionTask && !hasMappedSession}
         isCoachSession={isCoachSession}
         t={t}
         extraActions={extraActions}

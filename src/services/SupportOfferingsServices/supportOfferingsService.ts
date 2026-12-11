@@ -13,7 +13,7 @@ const getSupportOfferingsList = async (
   offeringType: string = SUPPORT_CATEGORIES.TRAINING
 ): Promise<any> => {
   try {
-    const { page, limit, status, search, provinces, sites } = params;
+    const { page, limit, status, search, provinces, sites, pillar, type, format } = params;
 
     const apiStatus = (status && status !== FILTER_ALL.ALL_STATUSES) ? status.toUpperCase() : '';
 
@@ -44,6 +44,18 @@ const getSupportOfferingsList = async (
 
     if (sites && sites !== FILTER_ALL.ALL_SITES) {
       queryParams.append(QUERY_PARAM.SITES, sites);
+    }
+
+    if (pillar && pillar !== FILTER_ALL.ALL_PILLARS) {
+      queryParams.append(QUERY_PARAM.PILLAR, pillar);
+    }
+
+    if (type && type !== FILTER_ALL.ALL_TYPES) {
+      queryParams.append(QUERY_PARAM.TYPE, type);
+    }
+
+    if (format && format !== FILTER_ALL.ALL_FORMATS) {
+      queryParams.append(QUERY_PARAM.DELIVERY_MODE, format);
     }
 
     if (params?.endDate) {

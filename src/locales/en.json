@@ -92,6 +92,7 @@
     "attended": "Attended",
     "scheduled": "Scheduled",
     "missed": "Missed",
+    "notScheduled": "Not Scheduled",
     "coachSession": "Coach Session",
     "checkingOfferings": "Checking for Offerings...",
     "scheduleIntervention": "Schedule intervention",

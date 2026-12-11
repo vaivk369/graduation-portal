@@ -248,6 +248,19 @@ export const taskCardStyles = {
     fontWeight: '$semibold',
   },
 
+  // Session task with no session mapped yet
+  notScheduledBadge: {
+    bg: 'oklch(0.985 0.002 247.839)',
+    borderColor: '$textSecondary',
+    borderWidth: 1,
+    borderRadius: 10,
+    iconColor: 'oklch(0.809 0.105 251.813)',
+  },
+  notScheduledText: {
+    color: '$textSecondary',
+    fontSize: '$sm'
+  },
+
   // Session task tags (Scheduled / Attended / Missed)
   sessionBadge: {
     scheduled: { borderColor: '$blue300', textColor: '$blue700' },

@@ -18,6 +18,12 @@ const CATEGORY_TO_TEMPLATE_IDS: Record<string, string[]> = {
   financial_inclusion: ['FINANCIAL_INCLUSION'],
 };
 
+/** Session category (pillar filter value) for an IDP pillar's projectTemplateDetails.externalId. */
+export const categoryForTemplateId = (templateId?: string): string | undefined => {
+  const id = String(templateId ?? '').toUpperCase();
+  return Object.entries(CATEGORY_TO_TEMPLATE_IDS).find(([, ids]) => ids.includes(id))?.[0];
+};
+
 // Main (pillar-level) session categories; a session's `categories` may also carry sub-categories.
 const SESSION_CATEGORIES = ["social_empowerment", "livelihoods", "immediate_attention", "special_attention", "financial_inclusion", "asset"];
 
